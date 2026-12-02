@@ -186,7 +186,32 @@ Consulta e atualiza as preferências de notificação do usuário (ex: ativar/de
 
 ---
 
-## 🩺 7. Sistema e Monitoramento (`api.py`)
+## 🤖 7. Assistente Financeiro Inteligente (`assistente.py`)
+
+### `POST /assistente/chat`
+Processa perguntas sobre a saúde financeira do usuário autenticado e executa ações reais por comando de texto via Function Calling (Google Gemini Interactions API `v1`, modelo `gemini-4-hydrogen`), com modo de contingência local quando `GEMINI_API_KEY` não estiver configurada.
+- **Autenticação:** Obrigatória (`Authorization: Bearer <access_token>`).
+- **Body (`application/json`):**
+  ```json
+  {
+    "mensagem": "Gastei R$ 85 no mercado hoje",
+    "historico": []
+  }
+  ```
+- **Resposta (`200 OK`):**
+  ```json
+  {
+    "resposta": "Gasto registrado com sucesso...",
+    "acao_executada": true,
+    "dados_atualizados": true
+  }
+  ```
+- **Ferramentas (Function Calling):** `registrar_movimentacao` (entradas, saídas, investimentos, contas/ganhos fixos e agendamentos futuros) e `criar_meta_financeira`.
+- **Privacidade:** Nenhum CPF, e-mail, telefone, senha ou token é enviado à IA externa.
+
+---
+
+## 🩺 8. Sistema e Monitoramento (`api.py`)
 
 - `GET /`: Confirmação de status operacional da API.
-- `GET /health`: Healthcheck detalhado (`{"status": "healthy", "ambiente": "production|development", "versao": "1.0.0"}`).
+- `GET /health`: Healthcheck detalhado (`{"status": "operacional", "ambiente": "production|development", "versao": "1.0.0"}`).

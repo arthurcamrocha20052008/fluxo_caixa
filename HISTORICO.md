@@ -6,7 +6,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
-## [Em Andamento] - Novembro 2026
+## [Em Andamento] - Dezembro 2026
+
+### 🚀 Adicionado & Infraestrutura
+* **Assistente Financeiro Inteligente com Google Gemini e Function Calling (`POST /assistente/chat`):**
+  * **Serviço de IA Seguro (`backend/servicos/assistente_ia.py`):** Integração via Gemini Interactions API (`v1`, modelo `gemini-4-hydrogen` configurável por `GEMINI_MODEL`, chave `GEMINI_API_KEY`) com isolamento rigoroso de privacidade (nunca envia CPF, e-mail, telefone, senha ou tokens à IA externa), contexto financeiro real do usuário autenticado (contas, saldos, receitas/despesas do mês, total investido, metas ativas e alertas futuros) e modo de contingência local automático quando a chave de API não estiver configurada.
+  * **Execução Real de Ações por Comando de Texto (Tool Use):** Ferramentas `registrar_movimentacao` (entradas, saídas, investimentos, contas/ganhos fixos com repetição mensal e agendamentos futuros) e `criar_meta_financeira`, reutilizando diretamente as rotas oficiais e preservando integralmente a regra de saldo para lançamentos futuros (`efetivada = False`).
+  * **Endpoint Protegido (`backend/rotasdeapi/assistente.py`, `backend/esquema.py`, `backend/api.py`):** Rota `POST /assistente/chat` protegida por Bearer JWT (`Depends(obter_usuario_logado)`), retornando `{ resposta, acao_executada, dados_atualizados }`.
+  * **Widget Flutuante Responsivo (`frontend/index.html`, `frontend/css/style.css`, `frontend/js/dashboard.js`):** Botão flutuante discreto (`#btn-abrir-chat-ia`) e janela expansível (`#chat-ia-widget`) nos temas Claro e Escuro com chips de sugestões rápidas, fechamento ao clicar fora ou pressionar `Esc`, recarregamento automático de saldos/gráficos/alertas quando `dados_atualizados` for verdadeiro e responsividade mobile (`320px`/`375px`).
+  * **Suíte de Testes Automatizados (`backend/tests/test_assistente_ia.py`):** 7 novos cenários validando autenticação `401`, privacidade zero-CPF, Function Calling para gastos imediatos, contas fixas futuras com alerta e saldo preservado, investimentos + metas, modo de contingência sem `GEMINI_API_KEY` e contrato do widget no frontend.
+* **Invalidação de Cache na Vercel (`?v=26` e `vercel.json`):** Atualização dos assets CSS/JS para `?v=26` garantindo carregamento imediato do widget do Assistente Financeiro sem cache residual.
+
+---
+
+## [Novembro 2026]
 
 ### 🚀 Adicionado & Infraestrutura
 * **Auditoria de Usabilidade, Conformidade LGPD, OAuth, Verificação Anti-Bot e Padronização do Tema Escuro:**

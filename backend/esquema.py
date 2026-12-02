@@ -1343,3 +1343,28 @@ class SimulacaoInvestimentoResponse(BaseModel):
     rendimento_liquido: Decimal
     valor_liquido_projetado: Decimal
     evolucao_mensal: list[PontoEvolucaoSimulacao]
+
+
+# =========================================================
+# ASSISTENTE FINANCEIRO INTELIGENTE (IA)
+# =========================================================
+
+class AssistenteChatRequest(InputModel):
+    mensagem: str = Field(min_length=1, max_length=2000)
+    historico: list[dict[str, str]] = Field(default_factory=list, max_length=20)
+
+    @field_validator("mensagem", mode="before")
+    @classmethod
+    def limpar_mensagem(cls, valor: str) -> str:
+        if not isinstance(valor, str):
+            return valor
+        texto = valor.strip()
+        if not texto:
+            raise ValueError("Digite uma mensagem para enviar ao Assistente Financeiro.")
+        return texto
+
+
+class AssistenteChatResponse(BaseModel):
+    resposta: str
+    acao_executada: bool = False
+    dados_atualizados: bool = False

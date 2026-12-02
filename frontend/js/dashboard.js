@@ -378,6 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     configurarBotaoSair();
     inicializarModoPrivacidade();
     inicializarSimuladorInvestimentos();
+    inicializarChatAssistente();
     carregarDashboard();
     inicializarOrcamentosAlertas();
 });
@@ -4075,4 +4076,188 @@ function inicializarSimuladorInvestimentos() {
 
     atualizarCamposContextuaisSimulador();
     executarSimulacaoInvestimento(false);
+}
+
+/* =========================================================
+   ASSISTENTE FINANCEIRO INTELIGENTE (CHAT FLUTUANTE COM IA)
+========================================================= */
+let chatIaHistorico = [];
+let chatIaEnviando = false;
+
+function inicializarChatAssistente() {
+    const btnAbrir = document.querySelector("#btn-abrir-chat-ia");
+    const btnFechar = document.querySelector("#btn-fechar-chat-ia");
+    const btnLimpar = document.querySelector("#btn-limpar-chat-ia");
+    const widget = document.querySelector("#chat-ia-widget");
+    const listaMensagens = document.querySelector("#chat-ia-mensagens");
+    const form = document.querySelector("#chat-ia-form");
+    const input = document.querySelector("#chat-ia-input");
+    const btnEnviar = document.querySelector("#chat-ia-send-btn");
+    const chipsContainer = document.querySelector("#chat-ia-chips");
+
+    if (!btnAbrir || !widget || !listaMensagens || !form || !input) return;
+
+    const adicionarMensagem = (papel, texto, opcoes = {}) => {
+        const bolha = document.createElement("div");
+        const classePapel =
+            opcoes.erro
+                ? "is-error"
+                : papel === "user"
+                    ? "is-user"
+                    : "is-assistant";
+        bolha.className = `chat-ia-msg ${classePapel}`;
+        bolha.textContent = texto;
+
+        if (opcoes.dadosAtualizados) {
+            const quebra = document.createElement("br");
+            const badge = document.createElement("span");
+            badge.className = "chat-ia-msg-badge";
+            badge.textContent = "Painel atualizado automaticamente";
+            bolha.append(quebra, badge);
+        }
+
+        listaMensagens.append(bolha);
+        listaMensagens.scrollTop = listaMensagens.scrollHeight;
+        return bolha;
+    };
+
+    const exibirBoasVindas = () => {
+        listaMensagens.replaceChildren();
+        adicionarMensagem(
+            "assistant",
+            "Olá. Sou seu Assistente Financeiro do Fluxo de Caixa. Posso analisar seu saldo, receitas, despesas, investimentos, metas e alertas futuros, ou registrar lançamentos e metas diretamente por comando de texto."
+        );
+    };
+
+    const definirEstadoEnvio = (ativo) => {
+        chatIaEnviando = ativo;
+        input.disabled = ativo;
+        if (btnEnviar) btnEnviar.disabled = ativo;
+        chipsContainer?.querySelectorAll(".chat-ia-chip").forEach((chip) => {
+            chip.disabled = ativo;
+        });
+    };
+
+    const abrirWidget = () => {
+        widget.hidden = false;
+        btnAbrir.setAttribute("aria-expanded", "true");
+        setTimeout(() => input.focus(), 40);
+    };
+
+    const fecharWidget = () => {
+        if (widget.hidden) return;
+        widget.hidden = true;
+        btnAbrir.setAttribute("aria-expanded", "false");
+    };
+
+    const enviarMensagemAssistente = async (textoBruto) => {
+        const mensagem = String(textoBruto || "").trim();
+        if (!mensagem || chatIaEnviando) return;
+
+        adicionarMensagem("user", mensagem);
+        input.value = "";
+        definirEstadoEnvio(true);
+
+        const indicador = document.createElement("div");
+        indicador.className = "chat-ia-msg is-assistant chat-ia-typing";
+        indicador.setAttribute("aria-label", "Assistente analisando sua solicitação");
+        indicador.innerHTML = "<span></span><span></span><span></span>";
+        listaMensagens.append(indicador);
+        listaMensagens.scrollTop = listaMensagens.scrollHeight;
+
+        const historicoParaEnvio = chatIaHistorico.slice(-10);
+
+        try {
+            const resposta = await api.post("/assistente/chat", {
+                mensagem,
+                historico: historicoParaEnvio
+            });
+            indicador.remove();
+
+            const textoResposta =
+                resposta?.resposta ||
+                "Não foi possível gerar uma resposta agora. Tente novamente em instantes.";
+            const dadosAtualizados = Boolean(resposta?.dados_atualizados);
+
+            adicionarMensagem("assistant", textoResposta, {
+                dadosAtualizados
+            });
+
+            chatIaHistorico.push({ role: "user", content: mensagem });
+            chatIaHistorico.push({ role: "assistant", content: textoResposta });
+            if (chatIaHistorico.length > 20) {
+                chatIaHistorico = chatIaHistorico.slice(-20);
+            }
+
+            if (dadosAtualizados) {
+                mostrarToast(
+                    "Dados financeiros atualizados automaticamente pelo Assistente.",
+                    "success"
+                );
+                await Promise.all([
+                    carregarDashboard(),
+                    atualizarOrcamentosAlertas()
+                ]);
+            }
+        } catch (error) {
+            indicador.remove();
+            const msgErro =
+                error?.message ||
+                "Não foi possível se comunicar com o Assistente Financeiro. Verifique sua conexão e tente novamente.";
+            adicionarMensagem("assistant", msgErro, { erro: true });
+        } finally {
+            definirEstadoEnvio(false);
+            if (!widget.hidden) {
+                input.focus();
+            }
+        }
+    };
+
+    exibirBoasVindas();
+
+    btnAbrir.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (widget.hidden) {
+            abrirWidget();
+        } else {
+            fecharWidget();
+        }
+    });
+
+    btnFechar?.addEventListener("click", () => {
+        fecharWidget();
+    });
+
+    btnLimpar?.addEventListener("click", () => {
+        if (chatIaEnviando) return;
+        chatIaHistorico = [];
+        exibirBoasVindas();
+        input.focus();
+    });
+
+    chipsContainer?.addEventListener("click", (event) => {
+        const chip = event.target.closest(".chat-ia-chip");
+        if (!chip || chatIaEnviando) return;
+        const promptTexto = chip.getAttribute("data-chat-prompt") || chip.textContent;
+        enviarMensagemAssistente(promptTexto);
+    });
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        enviarMensagemAssistente(input.value);
+    });
+
+    document.addEventListener("click", (event) => {
+        if (widget.hidden) return;
+        const alvo = event.target;
+        if (!widget.contains(alvo) && !btnAbrir.contains(alvo)) {
+            fecharWidget();
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !widget.hidden) {
+            fecharWidget();
+        }
+    });
 }

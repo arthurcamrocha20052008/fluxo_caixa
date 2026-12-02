@@ -19,7 +19,8 @@ from rotasdeapi import (
     fluxo_dinheiro,
     calculo_financeiro,
     meta_financeira,
-    orcamentos_alertas
+    orcamentos_alertas,
+    assistente,
 )
 
 carregar_configuracao()
@@ -253,6 +254,7 @@ app.include_router(fluxo_dinheiro.router)
 app.include_router(calculo_financeiro.router)
 app.include_router(meta_financeira.router)
 app.include_router(orcamentos_alertas.router)
+app.include_router(assistente.router)
 
 
 @app.get("/")
